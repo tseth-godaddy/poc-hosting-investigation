@@ -1,35 +1,20 @@
-# Dependencies
-node_modules/
-package-lock.json
-yarn.lock
-pnpm-lock.yaml
-
-# Environment
+# Secrets
 .env
-.env.local
-.env.production
+.env.*
+!.env.example
 
-# Build output
-dist/
-build/
+# Local caches (catalog cache, backups)
+.cache/
+*.bak
 
-# Logs
-logs/
-*.log
-npm-debug.log*
+# Investigation cases contain customer data and stay on this machine
+# (cases live in ~/.hosting-rca; dashboard/data/ is the old location)
+dashboard/data/
 
-# IDE
+# OS / editor
+.DS_Store
 .vscode/
 .idea/
 *.swp
-*.swo
-*~
-.DS_Store
-
-# Testing
-coverage/
-.nyc_output/
-
-# Misc
-.cache/
-.temp/
+*.log
+node_modules/
