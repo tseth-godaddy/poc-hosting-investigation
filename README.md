@@ -42,7 +42,62 @@ cp .env.example .env        # fill in the keys (see below)
 node scripts/setup.mjs      # checks keys, adds the FullStory MCP to Claude Code, registers the skill, pre-approves its commands
 ```
 
-A case takes about four tool calls in the main context (gather, merge, one write, finish). `setup.mjs` pre-approves only what the skill uses, so Claude Code doesn't stop to ask at each step. It adds these rules to `~/.claude/settings.json`, backing up the old file first: `node …/scripts/{gather,report,es-read,catalog,code,setup}.mjs`, writes under `~/.hosting-rca/`, FullStory's read tools, and the GitHub MCP read tools. The code agent reads main only through `scripts/code.mjs`, so it never needs a raw `git` permission. Posting to Slack and anything else still ask.
+### Claude Code permissions (so it doesn't ask at every step)
+
+A case takes about four tool calls in the main context (gather, merge, one write, finish), plus the agents. Subagents don't inherit the skill's `allowed-tools`, so without these rules Claude Code asks for every script run, every case file read and every patch written. `setup.mjs` adds them to `~/.claude/settings.json` (backing up the old file to `settings.json.bak`); `node scripts/setup.mjs --check` tells you if any are missing.
+
+To add them by hand instead, merge this into `~/.claude/settings.json`, replacing `<you>` with your user name and the `Read(~/Documents/…)` path with where you cloned this repo:
+
+```json
+{
+  "permissions": {
+    "allow": [
+      "Bash(node */scripts/gather.mjs *)",
+      "Bash(node */scripts/report.mjs *)",
+      "Bash(node */scripts/es-read.mjs *)",
+      "Bash(node */scripts/catalog.mjs *)",
+      "Bash(node */scripts/code.mjs *)",
+      "Bash(node */scripts/setup.mjs *)",
+      "Bash(node /Users/<you>/.claude/skills/investigate-hosting/scripts/gather.mjs *)",
+      "Bash(node /Users/<you>/.claude/skills/investigate-hosting/scripts/report.mjs *)",
+      "Bash(node /Users/<you>/.claude/skills/investigate-hosting/scripts/es-read.mjs *)",
+      "Bash(node /Users/<you>/.claude/skills/investigate-hosting/scripts/catalog.mjs *)",
+      "Bash(node /Users/<you>/.claude/skills/investigate-hosting/scripts/code.mjs *)",
+      "Read(~/.hosting-rca/**)",
+      "Write(~/.hosting-rca/**)",
+      "Edit(~/.hosting-rca/**)",
+      "Read(~/.claude/skills/investigate-hosting/**)",
+      "Read(~/Documents/hosting/poc-hosting-investigation/**)",
+      "mcp__github__get_file_contents",
+      "mcp__github__search_code",
+      "mcp__github__list_commits",
+      "mcp__fullstory__build_segment",
+      "mcp__fullstory__get_sessions",
+      "mcp__fullstory__get_user_details",
+      "mcp__fullstory__get_session_events",
+      "mcp__fullstory__list_orgs",
+      "mcp__fullstory__review-summary",
+      "mcp__fullstory__review-open",
+      "mcp__fullstory__review-zoom",
+      "mcp__fullstory__review-snapshot",
+      "mcp__fullstory__review-close"
+    ],
+    "additionalDirectories": ["/Users/<you>/.hosting-rca"]
+  }
+}
+```
+
+`setup.mjs` also adds the `node <clone>/scripts/…` forms of the script rules and the `mcp__plugin_fullstory_fullstory__` names, used when FullStory is installed as a plugin. Absolute paths outside your home folder start with `//` in Claude Code rules (for example `Read(//opt/hosting/poc-hosting-investigation/**)`).
+
+What these allow:
+- the skill's own scripts, which only read Kibana and the repos' `origin/main`;
+- reading and writing case files in `~/.hosting-rca`, where cases live;
+- reading the skill's phase instructions and references;
+- FullStory's read tools and the GitHub read tools.
+
+`slack.mjs` is deliberately not on the list, so posting to Slack always asks. Nothing that deletes or changes Kibana, FullStory or GitHub is allowed. The code agent reads main only through `scripts/code.mjs`, so no raw `git` rule is needed.
+
+Old one-off approvals in `.claude/settings.local.json` (for example a single `report.mjs merge <caseId>` command or a `Read` of one case folder) are safe to delete once these rules are in place.
 
 **Code is checked on main.** Local clones are often on feature branches, so gather fetches `origin/main` for hosting-web-apps, hcx-micro-cpanel, hosting-experience-ui, pcx-bff-api, hosting-api and hosting-agent, and the code agent reads main (or GitHub). A cause is CONFIRMED only when the logs and main agree; when main already handles the case, the verdict is a rollout gap, not a code bug.
 
